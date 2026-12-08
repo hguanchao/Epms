@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.epm.probation.biz.mapper.EmpMetricValueMapper">
+
+    <!--
+      有值才写：调用方只对「上游明确返回」的数据调用本方法。
+      覆盖时数值、文本、有值标记都按本次结果写入——上游明确返回空也要能把旧值清掉。
+      创建人/更新人留空：02:00 是系统任务，没有登录用户；填 0 会让审计误以为有操作人。
+    -->
+    <insert id="upsertBatch">
+        INSERT INTO ep_emp_metric_value (id, data_id, metric_code, num_value, text_value,
+                                         has_value, value_source, data_period,
+                                         create_time, update_time, is_deleted)
+        VALUES
+        <foreach collection="list" item="row" separator=",">
+            (#{row.id}, #{row.dataId}, #{row.metricCode}, #{row.numValue}, #{row.textValue},
+             #{row.hasValue}, #{row.valueSource}, #{row.dataPeriod},
+             NOW(), NOW(), 0)
+        </foreach>
+        ON DUPLICATE KEY UPDATE num_value    = VALUES(num_value),
+                                text_value   = VALUES(text_value),
+                                has_value    = VALUES(has_value),
+                                value_source = VALUES(value_source),
+                                data_period  = VALUES(data_period),
+                                update_time  = NOW()
+    </insert>
+
+    <!--
+      人工调整：带上登录人审计，保留原数据期间。
+      ON DUPLICATE KEY 不覆盖 create_user/create_time——创建信息属于首次写入，
+      调整只更新 update_* 与取值列。
+    -->
+    <insert id="upsertAdjustBatch">
+        INSERT INTO ep_emp_metric_value (id, data_id, metric_code, num_value, text_value,
+                                         has_value, value_source, data_period,
+                                         create_user, create_time, update_user, update_time, is_deleted)
+        VALUES
+        <foreach collection="list" item="row" separator=",">
+            (#{row.id}, #{row.dataId}, #{row.metricCode}, #{row.numValue}, #{row.textValue},
+             #{row.hasValue}, #{row.valueSource}, #{row.dataPeriod},
+             #{operatorId}, NOW(), #{operatorId}, NOW(), 0)
+        </foreach>
+        ON DUPLICATE KEY UPDATE num_value    = VALUES(num_value),
+                                text_value   = VALUES(text_value),
+                                has_value    = VALUES(has_value),
+                                value_source = VALUES(value_source),
+                                data_period  = VALUES(data_period),
+                                update_user  = VALUES(update_user),
+                                update_time  = NOW()
+    </insert>
+
+</mapper>

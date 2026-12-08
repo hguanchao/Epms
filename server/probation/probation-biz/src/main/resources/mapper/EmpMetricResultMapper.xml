@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.epm.probation.biz.mapper.EmpMetricResultMapper">
+
+    <!--
+      汇算得分位：一条语句覆盖整套指标，复用唯一键 uk_data_metric (data_id, metric_id)。
+      命中规则序号未命中时必须写 NULL，因此显式声明 jdbcType，否则 MyBatis 会因类型未知报错。
+      创建人/更新人留空：汇算是系统任务，没有登录用户。
+    -->
+    <insert id="upsertBatch">
+        INSERT INTO ep_emp_metric_result (id, data_id, metric_id, sort_no, hit_score, hit_rule_seq,
+                                          create_time, update_time, is_deleted)
+        VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (#{row.id}, #{row.dataId}, #{row.metricId}, #{row.sortNo}, #{row.hitScore,jdbcType=DECIMAL},
+             #{row.hitRuleSeq,jdbcType=INTEGER}, NOW(), NOW(), 0)
+        </foreach>
+        ON DUPLICATE KEY UPDATE hit_score    = VALUES(hit_score),
+                                hit_rule_seq = VALUES(hit_rule_seq),
+                                update_time  = NOW()
+    </insert>
+
+</mapper>

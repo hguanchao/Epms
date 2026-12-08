@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.epm.probation.biz.mapper.DepartmentStatsMapper">
+
+    <!--
+      统计口径与 5.5.1 指标卡一致：即将到期含 0/30 两端；到期未发起取流程状态 {1,2,3,8}。
+      父级累加在应用层按 dept_path 完成，SQL 只出叶子部门，避免递归查询。
+    -->
+    <select id="selectStats" resultType="com.epm.probation.api.vo.DepartmentStatsVO">
+        SELECT e.dept_id AS deptId,
+               COUNT(*) AS total,
+               SUM(CASE WHEN e.probation_status = 2 THEN 1 ELSE 0 END) AS passed,
+               SUM(CASE WHEN e.probation_status = 3 THEN 1 ELSE 0 END) AS failed,
+               SUM(CASE WHEN e.ai_result = 1 THEN 1 ELSE 0 END) AS aiPassed,
+               SUM(CASE WHEN e.ai_result = 2 THEN 1 ELSE 0 END) AS aiFailed,
+               SUM(CASE WHEN (e.probation_status = 2 AND e.ai_result = 1)
+                             OR (e.probation_status = 3 AND e.ai_result = 2)
+                        THEN 1 ELSE 0 END) AS consistent,
+               SUM(CASE WHEN (e.probation_status = 2 AND e.ai_result = 2)
+                             OR (e.probation_status = 3 AND e.ai_result = 1)
+                        THEN 1 ELSE 0 END) AS inconsistent,
+               SUM(CASE WHEN e.expected_regular_date IS NOT NULL
+                             AND DATEDIFF(e.expected_regular_date, CURDATE()) BETWEEN 0 AND 30
+                        THEN 1 ELSE 0 END) AS dueSoon,
+               SUM(CASE WHEN e.expected_regular_date IS NOT NULL
+                             AND DATEDIFF(e.expected_regular_date, CURDATE()) &lt; 0
+                             AND e.flow_status IN (1, 2, 3, 8)
+                        THEN 1 ELSE 0 END) AS overdueNotLaunched,
+               SUM(CASE WHEN e.expected_regular_date IS NOT NULL
+                             AND DATEDIFF(e.expected_regular_date, CURDATE()) &lt; 0
+                        THEN 1 ELSE 0 END) AS overdueNotRegular,
+               SUM(CASE WHEN e.assessment_status = 1 THEN 1 ELSE 0 END) AS schemeError
+        FROM ep_employee e
+        WHERE e.is_deleted = 0
+        <if test="q.expectedFrom != null">
+            AND e.expected_regular_date &gt;= #{q.expectedFrom}
+        </if>
+        <if test="q.expectedTo != null">
+            AND e.expected_regular_date &lt;= #{q.expectedTo}
+        </if>
+        <if test="q.deptCategory != null and q.deptCategory != ''">
+            AND e.dept_category = #{q.deptCategory}
+        </if>
+        <if test="deptIds != null">
+            <if test="deptIds.size() == 0">
+                AND 1 = 0
+            </if>
+            <if test="deptIds.size() > 0">
+                AND e.dept_id IN
+                <foreach collection="deptIds" item="deptId" open="(" separator="," close=")">
+                    #{deptId}
+                </foreach>
+            </if>
+        </if>
+        GROUP BY e.dept_id
+    </select>
+
+</mapper>

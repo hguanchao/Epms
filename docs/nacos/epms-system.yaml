@@ -1,0 +1,19 @@
+# 系统管理服务配置：DataId=epms-system.yaml，Group=DEFAULT_GROUP
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${EPM_DB_HOST:127.0.0.1}:${EPM_DB_PORT:3306}/${EPM_DB_NAME:epm}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=utf8&rewriteBatchedStatements=true
+    username: ${EPM_DB_USER:root}
+    password: ${EPM_DB_PASSWORD:123456}
+  flyway:
+    # 系统管理域（sys_*）表结构由 system 迁移；存量库首次启动按 V0 打基线
+    enabled: true
+    table: flyway_system_history
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: ${EPM_REDIS_HOST:127.0.0.1}
+      port: ${EPM_REDIS_PORT:6379}
+      password: ${EPM_REDIS_PASSWORD:123456}

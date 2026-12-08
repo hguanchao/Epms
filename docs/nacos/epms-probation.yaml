@@ -1,0 +1,75 @@
+# 业务服务配置：DataId=epms-probation.yaml，Group=DEFAULT_GROUP
+# 仅 epms-probation（试用期转正服务）加载
+
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${EPM_DB_HOST:127.0.0.1}:${EPM_DB_PORT:3306}/${EPM_DB_NAME:epm}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&characterEncoding=utf8&rewriteBatchedStatements=true
+    username: ${EPM_DB_USER:root}
+    password: ${EPM_DB_PASSWORD:123456}
+  flyway:
+    # 业务域表结构由 epms-probation 迁移，独立 history 表，避免与 system 域互相阻塞
+    # V1__epm_schema.sql 已就绪（36 张 ep_* 表）
+    enabled: true
+    table: flyway_epm_history
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: ${EPM_REDIS_HOST:127.0.0.1}
+      port: ${EPM_REDIS_PORT:6379}
+      password: ${EPM_REDIS_PASSWORD:123456}
+  ai:
+    openai:
+      # 内部统一模型网关，需兼容 OpenAI /v1/chat/completions
+      base-url: ${AI_GATEWAY_URL:https://api.deepseek.com}
+      api-key: ${AI_API_KEY:}
+      chat:
+        options:
+          model: ${AI_MODEL:deepseek-chat}
+          temperature: 0.3
+          top-p: 0.8
+          # 需求：单次调用、不重试、总预算 60s
+          timeout: 45s
+          max-retries: 0
+    retry:
+      # 与 options.max-retries 双保险，确保框架层不产生第二次请求
+      max-attempts: 1
+      on-client-errors: false
+
+xxl:
+  job:
+    admin:
+      addresses: ${XXL_JOB_ADMIN:http://127.0.0.1:8080/xxl-job-admin}
+    accessToken: ${XXL_JOB_TOKEN:default_token}
+    executor:
+      # 执行器 AppName，需与调度中心登记一致
+      appname: epms-executor
+      port: 9999
+      logpath: ./logs/xxl-job
+      logretentiondays: 30
+
+epm:
+  # AI 总结：默认关闭，供应商与模型未定稿（QD-08）时只走规则兜底
+  ai:
+    enabled: ${EPM_AI_ENABLED:false}
+    model-code: ${EPM_AI_MODEL:deepseek-chat}
+    prompt-version: v1
+  # 开放接口：基座等外部系统入站调用，不走用户会话令牌，走 HMAC 签名
+  open-api:
+    enabled: true
+    # 与请求头 X-App-Id 比对；基座实际取值待集成方确认
+    app-id: ${EPM_OPEN_APP_ID:epms-base}
+    # 生产必须通过环境变量注入，与基座侧共享同一密钥
+    app-secret: ${EPM_OPEN_APP_SECRET:epm-open-dev-secret}
+    # 时间戳允许偏差（秒）
+    timestamp-window-seconds: 300
+    # nonce 缓存时长（秒），不得小于时间窗，否则窗口内仍可重放
+    nonce-ttl-seconds: 600
+  storage:
+    minio:
+      endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9000}
+      access-key: ${MINIO_ACCESS_KEY:minioadmin}
+      secret-key: ${MINIO_SECRET_KEY:minioadmin}
+      bucket: ${MINIO_BUCKET:epm}

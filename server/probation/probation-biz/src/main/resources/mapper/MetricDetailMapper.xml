@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.epm.probation.biz.mapper.MetricDetailMapper">
+
+    <sql id="detailFilter">
+        AND e.is_deleted = 0
+        AND e.scheme_id = #{q.schemeId}
+        <if test="deptIds != null">
+            <if test="deptIds.size() == 0">AND 1 = 0</if>
+            <if test="deptIds.size() > 0">
+                AND e.dept_id IN
+                <foreach collection="deptIds" item="deptId" open="(" separator="," close=")">#{deptId}</foreach>
+            </if>
+        </if>
+        <choose>
+            <when test="q.tab == 1">AND e.probation_status = 1</when>
+            <when test="q.tab == 2">AND e.probation_status = 2</when>
+            <when test="q.tab == 3">AND e.probation_status = 3</when>
+        </choose>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (e.emp_name LIKE CONCAT('%', #{q.keyword}, '%') OR e.emp_id LIKE CONCAT('%', #{q.keyword}, '%'))
+        </if>
+        <if test="q.empId != null and q.empId != ''">AND e.emp_id = #{q.empId}</if>
+        <if test="q.deptId != null and q.deptId != ''">AND e.dept_id = #{q.deptId}</if>
+        <if test="q.deptCategory != null and q.deptCategory != ''">AND e.dept_category = #{q.deptCategory}</if>
+        <if test="q.expectedFrom != null">AND e.expected_regular_date &gt;= #{q.expectedFrom}</if>
+        <if test="q.expectedTo != null">AND e.expected_regular_date &lt;= #{q.expectedTo}</if>
+        <if test="q.flowStatuses != null and q.flowStatuses.size() > 0">
+            AND e.flow_status IN
+            <foreach collection="q.flowStatuses" item="v" open="(" separator="," close=")">#{v}</foreach>
+        </if>
+        <if test="q.verifyStatuses != null and q.verifyStatuses.size() > 0">
+            AND e.verify_status IN
+            <foreach collection="q.verifyStatuses" item="v" open="(" separator="," close=")">#{v}</foreach>
+        </if>
+        <if test="q.aiResults != null and q.aiResults.size() > 0">
+            AND e.ai_result IN
+            <foreach collection="q.aiResults" item="v" open="(" separator="," close=")">#{v}</foreach>
+        </if>
+    </sql>
+
+    <select id="selectColumns" resultType="com.epm.probation.api.vo.MetricColumnVO">
+        SELECT d.metric_code AS metricCode,
+               d.metric_name AS metricName,
+               d.data_type AS dataType,
+               d.unit AS unit
+        FROM ep_emp_key_metric k
+        JOIN ep_employee e ON e.data_id = k.data_id AND e.is_deleted = 0
+        LEFT JOIN ep_metric_dict d ON d.metric_code = k.metric_code AND d.is_deleted = 0
+        WHERE k.is_deleted = 0 AND e.scheme_id = #{schemeId}
+        GROUP BY d.metric_code, d.metric_name, d.data_type, d.unit
+        ORDER BY MIN(k.sort_no)
+    </select>
+
+    <select id="selectPage" resultType="com.epm.probation.api.vo.MetricDetailVO">
+        SELECT e.data_id AS dataId, e.emp_name AS empName, e.dept_name AS deptName,
+               e.expected_regular_date AS expectedRegularDate,
+               e.flow_status AS flowStatus, e.verify_status AS verifyStatus
+        FROM ep_employee e
+        <where><include refid="detailFilter"/></where>
+        ORDER BY e.expected_regular_date, e.data_id
+    </select>
+
+    <select id="selectAll" resultType="com.epm.probation.api.vo.MetricDetailVO">
+        SELECT e.data_id AS dataId, e.emp_name AS empName, e.dept_name AS deptName,
+               e.expected_regular_date AS expectedRegularDate,
+               e.flow_status AS flowStatus, e.verify_status AS verifyStatus
+        FROM ep_employee e
+        <where><include refid="detailFilter"/></where>
+        ORDER BY e.expected_regular_date, e.data_id
+        LIMIT #{limit}
+    </select>
+
+</mapper>

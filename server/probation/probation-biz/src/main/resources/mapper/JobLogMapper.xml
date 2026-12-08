@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.epm.probation.biz.mapper.JobLogMapper">
+
+    <!--
+      唯一键 (task_code, biz_date, data_id) 就是任务幂等键，重跑走覆盖：
+      状态、原因、耗时与结束时间以最后一次为准，主键与创建时间保留首次的值，
+      便于回答「这条记录是哪天第一次跑出来的」。
+      创建人/更新人留空：跑批没有登录用户，填 0 会让审计误以为是某个操作人。
+    -->
+    <insert id="upsert" parameterType="com.epm.probation.api.entity.JobLog">
+        INSERT INTO ep_job_log (id, task_code, biz_date, data_id, status, fail_reason,
+                                cost_ms, start_time, end_time, create_time, update_time, is_deleted)
+        VALUES (#{id}, #{taskCode}, #{bizDate,jdbcType=DATE}, #{dataId,jdbcType=VARCHAR},
+                #{status}, #{failReason,jdbcType=VARCHAR}, #{costMs,jdbcType=INTEGER},
+                #{startTime,jdbcType=TIMESTAMP}, #{endTime,jdbcType=TIMESTAMP},
+                NOW(), NOW(), 0)
+        ON DUPLICATE KEY UPDATE status      = VALUES(status),
+                                fail_reason = VALUES(fail_reason),
+                                cost_ms     = VALUES(cost_ms),
+                                start_time  = VALUES(start_time),
+                                end_time    = VALUES(end_time),
+                                update_time = NOW()
+    </insert>
+
+</mapper>

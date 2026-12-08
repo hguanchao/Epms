@@ -1,0 +1,35 @@
+package com.epm.probation.api.vo;
+
+import com.epm.probation.api.enums.CompareOperatorEnum;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+
+import java.math.BigDecimal;
+
+/**
+ * 指标规则条件
+ */
+@Data
+public class MetricCondVO {
+
+    @Schema(description = "条件序号")
+    private Integer condSeq;
+
+    @Schema(description = "考核数据编码")
+    private String metricCode;
+
+    @Schema(description = "考核数据名称")
+    private String metricName;
+
+    @Schema(description = "比较符")
+    private CompareOperatorEnum operator;
+
+    @Schema(description = "比较符显示符号")
+    private String operatorSymbol;
+
+    @Schema(description = "数值阈值")
+    private BigDecimal thresholdNum;
+
+    @Schema(description = "文本阈值")
+    private String thresholdText;
+}

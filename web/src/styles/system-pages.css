@@ -1,0 +1,64 @@
+/* 系统管理页面通用样式：只在 .sys-page 内生效，避免污染业务页面 */
+.sys-page .head .title {
+  font-size: clamp(40px, 5.4vw, 80px);
+  margin: 22px 0 16px;
+}
+
+.sys-page .desc {
+  max-width: 720px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.9;
+  font-weight: 300;
+}
+
+.sys-page .filters {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 38px 0 22px;
+}
+
+.sys-page .kw {
+  width: 170px;
+}
+
+.sys-page .table {
+  border: 1px solid var(--line);
+}
+
+.sys-page .pager {
+  margin-top: 18px;
+  justify-content: flex-end;
+}
+
+.sys-page .dialog-tip {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.sys-page .muted {
+  color: var(--muted);
+}
+
+.sys-page .perms {
+  margin-left: 10px;
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+.sys-page .tree-box {
+  max-height: 52vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.sys-page .full {
+  width: 100%;
+}

@@ -1,0 +1,28 @@
+server:
+  port: 9100
+
+spring:
+  application:
+    name: epms-gateway
+  profiles:
+    active: dev
+  cloud:
+    nacos:
+      config:
+        server-addr: ${EPM_NACOS_ADDR:127.0.0.1:8848}
+        namespace: ${EPM_NACOS_NAMESPACE:${spring.profiles.active}}
+        username: ${EPM_NACOS_USERNAME:nacos}
+        password: ${EPM_NACOS_PASSWORD:123456}
+      discovery:
+        server-addr: ${EPM_NACOS_ADDR:127.0.0.1:8848}
+        namespace: ${EPM_NACOS_NAMESPACE:${spring.profiles.active}}
+        username: ${EPM_NACOS_USERNAME:nacos}
+        password: ${EPM_NACOS_PASSWORD:123456}
+  config:
+    import:
+      - nacos:application.yaml?group=DEFAULT_GROUP&refreshEnabled=true
+      - nacos:epms-gateway.yaml?group=DEFAULT_GROUP&refreshEnabled=true
+
+logging:
+  file:
+    name: ${EPM_LOG_DIR:./logs}/${spring.application.name}.log

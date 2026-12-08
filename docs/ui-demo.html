@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EPMS · 试用期管理驾驶舱 — UI 概念稿</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@300;500;700;900&family=Space+Grotesk:wght@300;400;600&family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0a0e;
+  --bg-soft:#101017;
+  --ink:#f2f2ec;
+  --muted:#8b8b96;
+  --acid:#d8ff3e;
+  --acid-dim:rgba(216,255,62,.14);
+  --line:rgba(255,255,255,.09);
+  --danger:#ff5c5c;
+  --font-display:"Unbounded","Noto Sans SC",sans-serif;
+  --font-body:"Space Grotesk","Noto Sans SC",sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);color:var(--ink);
+  font-family:var(--font-body);
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+::selection{background:var(--acid);color:#0a0a0e}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit}
+
+/* ---------- 通用 ---------- */
+.wrap{max-width:1560px;margin:0 auto;padding:0 clamp(20px,4vw,64px)}
+section{position:relative;padding:clamp(90px,12vh,170px) 0}
+.eyebrow{
+  display:flex;align-items:center;gap:14px;
+  font-size:12px;letter-spacing:.42em;text-transform:uppercase;color:var(--muted);
+}
+.eyebrow::before{content:"";width:44px;height:1px;background:var(--acid)}
+.h-sec{
+  font-family:var(--font-display);
+  font-size:clamp(38px,6.4vw,96px);
+  font-weight:900;line-height:.98;margin:26px 0 18px;letter-spacing:-.01em;
+}
+.h-sec .ghost{
+  -webkit-text-stroke:1px rgba(242,242,236,.28);color:transparent;font-weight:700;
+}
+.sec-desc{max-width:620px;color:var(--muted);font-size:15px;line-height:1.9;font-weight:300}
+.reveal{opacity:0;transform:translateY(46px);transition:opacity .9s cubic-bezier(.16,1,.3,1),transform .9s cubic-bezier(.16,1,.3,1)}
+.reveal.in{opacity:1;transform:none}
+
+/* ---------- 光标 ---------- */
+.cursor-dot,.cursor-ring{position:fixed;top:0;left:0;pointer-events:none;z-index:9999;border-radius:50%}
+.cursor-dot{width:6px;height:6px;background:var(--acid);transform:translate(-50%,-50%)}
+.cursor-ring{
+  width:34px;height:34px;border:1px solid rgba(216,255,62,.55);
+  transform:translate(-50%,-50%);transition:width .25s,height .25s,border-color .25s;
+}
+.cursor-ring.hot{width:64px;height:64px;border-color:var(--acid);background:var(--acid-dim)}
+@media(hover:none){.cursor-dot,.cursor-ring{display:none}}
+
+/* ---------- 背景画布 ---------- */
+#bg{position:fixed;inset:0;z-index:0;opacity:.5}
+.grain{
+  position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.05;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
+}
+.vgrid{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px) 0 0/100% 72px,
+    linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px) 0 0/72px 100%;
+}
+main,header,footer{position:relative;z-index:2}
+
+/* ---------- 预载 ---------- */
+#preloader{
+  position:fixed;inset:0;z-index:10000;background:var(--bg);
+  display:flex;align-items:flex-end;justify-content:space-between;
+  padding:clamp(24px,5vw,64px);
+  transition:transform 1s cubic-bezier(.76,0,.24,1);
+}
+#preloader.done{transform:translateY(-101%)}
+#preloader .pl-word{
+  font-family:var(--font-display);font-weight:900;font-size:clamp(60px,14vw,220px);
+  line-height:.9;color:var(--ink);letter-spacing:-.02em;
+}
+#preloader .pl-word .pct{color:var(--acid)}
+#preloader .pl-tag{color:var(--muted);letter-spacing:.4em;font-size:11px;text-transform:uppercase}
+
+/* ---------- 顶部导航 ---------- */
+header{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  backdrop-filter:blur(14px);background:rgba(10,10,14,.55);
+  border-bottom:1px solid var(--line);
+}
+.nav{display:flex;align-items:center;justify-content:space-between;height:68px}
+.brand{display:flex;align-items:center;gap:12px;font-family:var(--font-display);font-weight:900;font-size:19px;letter-spacing:.06em}
+.brand .dot{width:9px;height:9px;background:var(--acid);border-radius:50%;box-shadow:0 0 18px var(--acid)}
+.nav-links{display:flex;gap:clamp(18px,3vw,44px);font-size:13px;color:var(--muted)}
+.nav-links a{position:relative;padding:6px 0;transition:color .3s;letter-spacing:.12em}
+.nav-links a:hover{color:var(--ink)}
+.nav-links a::after{content:"";position:absolute;left:0;bottom:0;width:0;height:1px;background:var(--acid);transition:width .35s}
+.nav-links a:hover::after{width:100%}
+.nav-cta{
+  display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.14em;
+  border:1px solid var(--line);padding:10px 18px;border-radius:999px;color:var(--ink);
+  transition:border-color .3s,background .3s;
+}
+.nav-cta:hover{border-color:var(--acid);background:var(--acid-dim)}
+.nav-cta i{width:14px;height:14px}
+@media(max-width:860px){.nav-links{display:none}}
+
+/* ---------- Hero ---------- */
+#hero{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding-top:130px}
+.hero-meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:clamp(30px,5vh,70px);font-size:12px;color:var(--muted);letter-spacing:.3em;text-transform:uppercase}
+.hero-meta .l{display:flex;gap:10px;align-items:center}
+.hero-meta i{width:14px;height:14px;color:var(--acid)}
+.hero-title{font-family:var(--font-display);font-weight:900;line-height:.86;letter-spacing:-.02em}
+.hero-title .xl{font-size:clamp(96px,20vw,340px);position:relative}
+.hero-title .xl .hollow{
+  color:transparent;-webkit-text-stroke:1.5px rgba(242,242,236,.35);
+}
+.hero-title .xl .solid{color:var(--acid);position:relative}
+.hero-title .xl .solid::after{
+  content:"";position:absolute;left:2%;bottom:6%;width:96%;height:10px;background:var(--acid);
+  opacity:.16;filter:blur(24px);
+}
+.hero-title .cn{
+  font-family:"Noto Sans SC";font-weight:900;
+  font-size:clamp(30px,5.4vw,84px);letter-spacing:.14em;margin-top:clamp(16px,3vh,40px);
+}
+.hero-sub{
+  display:flex;flex-wrap:wrap;gap:clamp(24px,5vw,90px);align-items:flex-end;
+  margin-top:clamp(34px,6vh,80px);
+}
+.hero-sub p{max-width:520px;color:var(--muted);font-size:15px;line-height:2;font-weight:300}
+.hero-actions{display:flex;gap:18px;flex-wrap:wrap}
+.btn{
+  position:relative;display:inline-flex;align-items:center;gap:10px;
+  font-size:13px;letter-spacing:.18em;padding:18px 34px;border-radius:999px;
+  border:1px solid var(--line);color:var(--ink);background:transparent;cursor:pointer;
+  transition:transform .25s cubic-bezier(.16,1,.3,1),border-color .3s,color .3s;
+  will-change:transform;
+}
+.btn i{width:16px;height:16px}
+.btn.primary{background:var(--acid);color:#0a0a0e;border-color:var(--acid);font-weight:700}
+.btn.primary:hover{box-shadow:0 0 44px rgba(216,255,62,.35)}
+.btn.ghost:hover{border-color:var(--acid);color:var(--acid)}
+.hero-badges{display:flex;gap:12px;margin-top:clamp(40px,7vh,80px);flex-wrap:wrap}
+.badge{
+  display:inline-flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.2em;
+  color:var(--muted);border:1px solid var(--line);padding:9px 16px;border-radius:999px;
+}
+.badge i{width:13px;height:13px;color:var(--acid)}
+.scroll-hint{
+  position:absolute;right:clamp(20px,4vw,64px);bottom:40px;
+  display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--muted);
+  font-size:10px;letter-spacing:.4em;writing-mode:vertical-rl;
+}
+.scroll-hint::after{content:"";width:1px;height:64px;background:linear-gradient(var(--acid),transparent);animation:drip 2s infinite}
+@keyframes drip{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1)}100%{transform:scaleY(0);transform-origin:bottom}}
+
+/* ---------- 跑马灯 ---------- */
+.marquee{border-top:1px solid var(--line);border-bottom:1px solid var(--line);overflow:hidden;padding:20px 0;background:var(--bg-soft)}
+.marquee-track{display:flex;gap:60px;width:max-content;animation:marquee 26s linear infinite}
+.marquee:hover .marquee-track{animation-play-state:paused}
+.marquee-track span{
+  display:flex;align-items:center;gap:60px;font-family:var(--font-display);
+  font-weight:700;font-size:clamp(16px,2.4vw,30px);letter-spacing:.12em;color:rgba(242,242,236,.8);white-space:nowrap;
+}
+.marquee-track i{width:18px;height:18px;color:var(--acid)}
+@keyframes marquee{to{transform:translateX(-50%)}}
+
+/* ---------- 指标卡 ---------- */
+.metrics-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+  gap:1px;background:var(--line);border:1px solid var(--line);
+}
+.metric{
+  background:var(--bg);padding:clamp(26px,3vw,44px);position:relative;overflow:hidden;
+  transition:background .4s;min-height:190px;display:flex;flex-direction:column;justify-content:space-between;
+}
+.metric:hover{background:var(--bg-soft)}
+.metric .m-top{display:flex;justify-content:space-between;align-items:center}
+.metric .m-label{font-size:12px;letter-spacing:.3em;color:var(--muted)}
+.metric .m-top i{width:18px;height:18px;color:var(--acid);opacity:.85}
+.metric .m-num{
+  font-family:var(--font-display);font-weight:900;font-size:clamp(48px,5.6vw,86px);
+  line-height:1;letter-spacing:-.02em;
+}
+.metric .m-num sup{font-size:.32em;color:var(--muted);font-weight:300;letter-spacing:.2em;margin-left:6px}
+.metric .m-foot{font-size:11px;color:var(--muted);letter-spacing:.16em;display:flex;gap:8px;align-items:center}
+.metric .m-foot i{width:12px;height:12px}
+.metric::after{
+  content:"";position:absolute;left:0;bottom:0;height:2px;width:0;background:var(--acid);
+  transition:width .6s cubic-bezier(.16,1,.3,1);
+}
+.metric:hover::after{width:100%}
+.metric.alert .m-num{color:var(--danger)}
+.metric.alert .m-top i,.metric.alert .m-foot i{color:var(--danger)}
+
+/* ---------- 拖拽实验场 ---------- */
+.playground{
+  border:1px solid var(--line);border-radius:20px;position:relative;
+  min-height:clamp(420px,60vh,620px);overflow:hidden;background:
+    radial-gradient(circle at 30% 20%,rgba(216,255,62,.06),transparent 40%),
+    var(--bg-soft);
+  touch-action:none;
+}
+.playground .pg-hint{
+  position:absolute;top:22px;left:26px;display:flex;gap:10px;align-items:center;
+  font-size:11px;letter-spacing:.3em;color:var(--muted);text-transform:uppercase;
+}
+.playground .pg-hint i{width:14px;height:14px;color:var(--acid)}
+.playground .pg-cross{position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px) 0 0/100% 56px,
+                   linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px) 0 0/56px 100%;}
+.dcard{
+  position:absolute;width:min(300px,72vw);padding:22px;cursor:grab;user-select:none;
+  border:1px solid var(--line);border-radius:16px;background:rgba(16,16,23,.86);
+  backdrop-filter:blur(10px);transition:box-shadow .3s,border-color .3s;
+  will-change:transform;touch-action:none;
+}
+.dcard.grab{cursor:grabbing;border-color:var(--acid);box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px rgba(216,255,62,.4)}
+.dcard .d-tag{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.dcard .d-stage{font-size:10px;letter-spacing:.26em;padding:6px 12px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.dcard .d-stage.doing{color:var(--acid);border-color:rgba(216,255,62,.4);background:var(--acid-dim)}
+.dcard .d-stage.over{color:var(--danger);border-color:rgba(255,92,92,.4)}
+.dcard .d-tag i{width:16px;height:16px;color:var(--muted)}
+.dcard .d-name{font-family:var(--font-display);font-weight:700;font-size:26px;letter-spacing:.04em}
+.dcard .d-role{color:var(--muted);font-size:12px;margin-top:6px;letter-spacing:.14em}
+.dcard .d-meta{display:flex;justify-content:space-between;margin-top:18px;padding-top:14px;border-top:1px dashed var(--line);font-size:11px;color:var(--muted);letter-spacing:.1em}
+.dcard .d-meta b{color:var(--ink);font-weight:600}
+.dcard:nth-child(2){top:110px;left:7%}
+.dcard:nth-child(3){top:70px;left:44%}
+.dcard:nth-child(4){top:220px;left:66%}
+@media(max-width:900px){.dcard:nth-child(3){left:30%}.dcard:nth-child(4){top:300px;left:12%}}
+
+/* ---------- 流程时间轴 ---------- */
+.pipe{margin-top:70px;position:relative}
+.pipe-line{position:absolute;left:0;right:0;top:31px;height:1px;background:var(--line)}
+.pipe-line .fill{height:100%;width:0;background:var(--acid);box-shadow:0 0 16px rgba(216,255,62,.5);transition:width 1.8s cubic-bezier(.16,1,.3,1)}
+.pipe-steps{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.pstep{position:relative;padding-top:56px}
+.pstep .node{
+  position:absolute;top:22px;left:0;width:20px;height:20px;border-radius:50%;
+  border:1px solid var(--line);background:var(--bg);display:flex;align-items:center;justify-content:center;
+}
+.pstep .node i{width:11px;height:11px;color:var(--acid);opacity:0;transition:opacity .5s}
+.pstep .idx{font-family:var(--font-display);font-weight:900;font-size:15px;color:var(--acid);opacity:.8}
+.pstep h4{font-size:14px;font-weight:700;letter-spacing:.1em;margin:8px 0 6px}
+.pstep p{font-size:11px;color:var(--muted);line-height:1.8;letter-spacing:.04em}
+.pipe.play .pipe-line .fill{width:100%}
+.pipe.play .node{border-color:rgba(216,255,62,.5)}
+.pipe.play .node i{opacity:1}
+@media(max-width:900px){.pipe-steps{grid-template-columns:repeat(3,1fr);row-gap:40px}.pipe-line{display:none}}
+
+/* ---------- 部门条形 ---------- */
+.bars{margin-top:60px;display:flex;flex-direction:column;gap:26px}
+.bar{display:grid;grid-template-columns:220px 1fr 70px;align-items:center;gap:22px}
+.bar .b-name{display:flex;align-items:center;gap:12px;font-size:14px;letter-spacing:.1em}
+.bar .b-name i{width:15px;height:15px;color:var(--acid)}
+.bar .b-track{height:14px;background:rgba(255,255,255,.05);border-radius:999px;overflow:hidden;position:relative}
+.bar .b-fill{
+  height:100%;width:0;border-radius:999px;
+  background:linear-gradient(90deg,rgba(216,255,62,.35),var(--acid));
+  transition:width 1.6s cubic-bezier(.16,1,.3,1);
+}
+.bar .b-val{font-family:var(--font-display);font-weight:700;text-align:right;color:var(--acid)}
+@media(max-width:760px){.bar{grid-template-columns:120px 1fr 52px}}
+
+/* ---------- 大字收尾 ---------- */
+.finale{padding-top:clamp(80px,12vh,160px)}
+.finale .giant{
+  font-family:var(--font-display);font-weight:900;line-height:.92;letter-spacing:-.02em;
+  font-size:clamp(52px,11vw,190px);
+}
+.finale .giant .row{display:flex;align-items:center;gap:clamp(14px,3vw,40px);flex-wrap:wrap}
+.finale .giant .row .hollow{color:transparent;-webkit-text-stroke:1.2px rgba(242,242,236,.3)}
+.finale .giant i{width:clamp(30px,5vw,64px);height:clamp(30px,5vw,64px);color:var(--acid)}
+.finale-note{display:flex;justify-content:space-between;flex-wrap:wrap;gap:20px;margin-top:50px;color:var(--muted);font-size:12px;letter-spacing:.24em;text-transform:uppercase}
+footer{border-top:1px solid var(--line);padding:34px 0;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:11px;letter-spacing:.2em}
+footer .f-right{display:flex;align-items:center;gap:8px}
+footer i{width:13px;height:13px;color:var(--acid)}
+</style>
+</head>
+<body>
+
+<div id="preloader">
+  <div>
+    <div class="pl-tag">EPMS / PROBATION OPS</div>
+    <div class="pl-word">LOADING <span class="pct">0</span><span class="pct">%</span></div>
+  </div>
+</div>
+
+<canvas id="bg"></canvas>
+<div class="vgrid"></div>
+<div class="grain"></div>
+<div class="cursor-dot"></div>
+<div class="cursor-ring"></div>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#hero"><span class="dot"></span>EPMS</a>
+    <nav class="nav-links">
+      <a href="#metrics">指标</a>
+      <a href="#playground">员工实验场</a>
+      <a href="#pipeline">流程</a>
+      <a href="#departments">部门</a>
+    </nav>
+    <a class="nav-cta magnetic" href="#metrics"><i data-lucide="command"></i>进入驾驶舱</a>
+  </div>
+</header>
+
+<main>
+  <section id="hero" class="wrap">
+    <div class="hero-meta">
+      <div class="l"><i data-lucide="zap"></i>PROBATION OPS · TRIAL PERIOD COCKPIT</div>
+      <div class="l"><i data-lucide="shield-check"></i>V2.21 · 306 TESTS GREEN</div>
+    </div>
+    <h1 class="hero-title">
+      <div class="xl"><span class="hollow">E</span><span class="solid">P</span><span class="hollow">M</span><span class="solid">S</span></div>
+      <div class="cn">试用期 · 数据驾驶舱</div>
+    </h1>
+    <div class="hero-sub">
+      <p>从任职推送到转正生效，一条数据走完全程。方案匹配、目标确认、指标汇算、AI 评估与转正发起，全部收敛在一块画布之上 —— 这是为管理端重新想象的一版界面语言。</p>
+      <div class="hero-actions">
+        <button class="btn primary magnetic"><i data-lucide="arrow-up-right"></i>进入驾驶舱</button>
+        <button class="btn ghost magnetic"><i data-lucide="database"></i>接口契约</button>
+      </div>
+    </div>
+    <div class="hero-badges">
+      <span class="badge"><i data-lucide="git-branch"></i>14 / 14 管理端接口</span>
+      <span class="badge"><i data-lucide="cpu"></i>AI 评估 · 可插拔网关</span>
+      <span class="badge"><i data-lucide="activity"></i>六类定时任务编排</span>
+      <span class="badge"><i data-lucide="layers"></i>36 张业务表 · Flyway</span>
+    </div>
+    <div class="scroll-hint">SCROLL</div>
+  </section>
+
+  <div class="marquee">
+    <div class="marquee-track">
+      <span>任职推送 <i data-lucide="asterisk"></i> 方案匹配 <i data-lucide="asterisk"></i> 目标确认 <i data-lucide="asterisk"></i> 指标汇算 <i data-lucide="asterisk"></i> AI 评估 <i data-lucide="asterisk"></i> 转正发起 <i data-lucide="asterisk"></i> 状态回传 <i data-lucide="asterisk"></i></span>
+      <span>任职推送 <i data-lucide="asterisk"></i> 方案匹配 <i data-lucide="asterisk"></i> 目标确认 <i data-lucide="asterisk"></i> 指标汇算 <i data-lucide="asterisk"></i> AI 评估 <i data-lucide="asterisk"></i> 转正发起 <i data-lucide="asterisk"></i> 状态回传 <i data-lucide="asterisk"></i></span>
+    </div>
+  </div>
+
+  <section id="metrics" class="wrap">
+    <div class="eyebrow reveal">METRICS / 指标卡</div>
+    <h2 class="h-sec reveal">数字<span class="ghost">在说话</span></h2>
+    <p class="sec-desc reveal">试用中 tab 的六个指标卡来自一条聚合 SQL，与当前页筛选解耦。口径见设计 5.5.1 —— 即将到期含 0 与 30 两端，到期未发起取流程状态四类。</p>
+    <div class="metrics-grid" style="margin-top:56px">
+      <div class="metric tilt reveal">
+        <div class="m-top"><span class="m-label">待转正</span><i data-lucide="users"></i></div>
+        <div class="m-num"><span data-count="128">0</span><sup>人</sup></div>
+        <div class="m-foot"><i data-lucide="trending-up"></i>试用中全量</div>
+      </div>
+      <div class="metric tilt reveal">
+        <div class="m-top"><span class="m-label">即将到期</span><i data-lucide="timer"></i></div>
+        <div class="m-num"><span data-count="34">0</span><sup>人</sup></div>
+        <div class="m-foot"><i data-lucide="calendar-days"></i>0 ~ 30 天窗口</div>
+      </div>
+      <div class="metric alert tilt reveal">
+        <div class="m-top"><span class="m-label">到期未发起</span><i data-lucide="file-clock"></i></div>
+        <div class="m-num"><span data-count="9">0</span><sup>人</sup></div>
+        <div class="m-foot"><i data-lucide="alert-triangle"></i>含待提交 / 已删除</div>
+      </div>
+      <div class="metric tilt reveal">
+        <div class="m-top"><span class="m-label">到期未转正</span><i data-lucide="calendar-x"></i></div>
+        <div class="m-num"><span data-count="17">0</span><sup>人</sup></div>
+        <div class="m-foot"><i data-lucide="clock"></i>不看流程状态</div>
+      </div>
+      <div class="metric alert tilt reveal">
+        <div class="m-top"><span class="m-label">AI 评估未通过</span><i data-lucide="bot"></i></div>
+        <div class="m-num"><span data-count="6">0</span><sup>人</sup></div>
+        <div class="m-foot"><i data-lucide="sparkles"></i>兜底不影响口径</div>
+      </div>
+      <div class="metric alert tilt reveal">
+        <div class="m-top"><span class="m-label">方案异常</span><i data-lucide="git-branch"></i></div>
+        <div class="m-num"><span data-count="3">0</span><sup>人</sup></div>
+        <div class="m-foot"><i data-lucide="flag"></i>待人工指定方案</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="playground" class="wrap">
+    <div class="eyebrow reveal">PLAYGROUND / 物理实验场</div>
+    <h2 class="h-sec reveal">把卡片<span class="ghost">甩进去</span></h2>
+    <p class="sec-desc reveal">每个试用期员工都是一块可触碰的卡片 —— 拖起来，松手，它带着惯性滑行。数据不该只是表格里的像素，它应该有重量。</p>
+    <div class="playground reveal" id="pg">
+      <div class="pg-cross"></div>
+      <div class="pg-hint"><i data-lucide="mouse-pointer-2"></i>DRAG / 拖拽卡片</div>
+      <div class="dcard">
+        <div class="d-tag"><span class="d-stage doing">目标确认 · 进行中</span><i data-lucide="move"></i></div>
+        <div class="d-name">张伟</div>
+        <div class="d-role">研发中心 · 高级工程师</div>
+        <div class="d-meta"><span>预计转正 <b>2026-12-01</b></span><span>得分 <b>88.5</b></span></div>
+      </div>
+      <div class="dcard">
+        <div class="d-tag"><span class="d-stage">结果确认 · 待开始</span><i data-lucide="move"></i></div>
+        <div class="d-name">陈晓雨</div>
+        <div class="d-role">市场部 · 品牌专员</div>
+        <div class="d-meta"><span>预计转正 <b>2026-11-28</b></span><span>得分 <b>—</b></span></div>
+      </div>
+      <div class="dcard">
+        <div class="d-tag"><span class="d-stage over">已超期 · 待确认</span><i data-lucide="move"></i></div>
+        <div class="d-name">王浩然</div>
+        <div class="d-role">客服部 · 运营助理</div>
+        <div class="d-meta"><span>截止 <b>2026-11-15</b></span><span>得分 <b>76.0</b></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="pipeline" class="wrap">
+    <div class="eyebrow reveal">PIPELINE / 一条数据的旅程</div>
+    <h2 class="h-sec reveal">六个<span class="ghost">关卡</span>，零断点</h2>
+    <p class="sec-desc reveal">状态机驱动每一步：前置不满足不推进，失败不静默。每一站都有审计、都有日志、都可回放。</p>
+    <div class="pipe" id="pipe">
+      <div class="pipe-line"><div class="fill"></div></div>
+      <div class="pipe-steps">
+        <div class="pstep"><div class="node"><i data-lucide="check"></i></div><div class="idx">01</div><h4>任职推送</h4><p>HMAC 签名防重放，幂等受理建档</p></div>
+        <div class="pstep"><div class="node"><i data-lucide="check"></i></div><div class="idx">02</div><h4>方案匹配</h4><p>五步算法，固化即快照</p></div>
+        <div class="pstep"><div class="node"><i data-lucide="check"></i></div><div class="idx">03</div><h4>目标确认</h4><p>按方案偏移自动开启，执行人确认</p></div>
+        <div class="pstep"><div class="node"><i data-lucide="check"></i></div><div class="idx">04</div><h4>指标汇算</h4><p>规则优先级 · ALL/ANY · HALF_UP</p></div>
+        <div class="pstep"><div class="node"><i data-lucide="check"></i></div><div class="idx">05</div><h4>结果确认</h4><p>双校验合并单字段，截止日前 3 天</p></div>
+        <div class="pstep"><div class="node"><i data-lucide="check"></i></div><div class="idx">06</div><h4>转正发起</h4><p>时间到自动发起，状态回传闭环</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="departments" class="wrap">
+    <div class="eyebrow reveal">DEPARTMENTS / 部门情况</div>
+    <h2 class="h-sec reveal">从叶子<span class="ghost">长到根</span></h2>
+    <p class="sec-desc reveal">SQL 只聚合叶子部门，应用层按物化路径回溯累加 —— 父级天然包含子部门数据，不需要递归查询。</p>
+    <div class="bars">
+      <div class="bar reveal">
+        <div class="b-name"><i data-lucide="building-2"></i>研发中心</div>
+        <div class="b-track"><div class="b-fill" data-w="92%"></div></div>
+        <div class="b-val">46</div>
+      </div>
+      <div class="bar reveal">
+        <div class="b-name"><i data-lucide="building"></i>市场部</div>
+        <div class="b-track"><div class="b-fill" data-w="56%"></div></div>
+        <div class="b-val">28</div>
+      </div>
+      <div class="bar reveal">
+        <div class="b-name"><i data-lucide="headphones"></i>客服部</div>
+        <div class="b-track"><div class="b-fill" data-w="38%"></div></div>
+        <div class="b-val">19</div>
+      </div>
+      <div class="bar reveal">
+        <div class="b-name"><i data-lucide="calculator"></i>财务部</div>
+        <div class="b-track"><div class="b-fill" data-w="14%"></div></div>
+        <div class="b-val">7</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="finale wrap">
+    <div class="giant reveal">
+      <div class="row">让每一次 <i data-lucide="asterisk"></i></div>
+      <div class="row"><span class="hollow">转正</span> 都有据可查</div>
+    </div>
+    <div class="finale-note">
+      <span>EPMS PROBATION COCKPIT — UI CONCEPT</span>
+      <span>LUCIDE ICONS · NO EMOJI · V2.21</span>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>EPMS · 试用期管理系统</span>
+  <span class="f-right"><i data-lucide="zap"></i>306 TESTS GREEN · 0 FAILURES</span>
+</footer>
+
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>
+lucide.createIcons();
+
+/* ---------- 预载 ---------- */
+(function(){
+  const el=document.querySelector('#preloader .pct');
+  let n=0;
+  const t=setInterval(()=>{
+    n+=Math.random()*18+4;
+    if(n>=100){n=100;clearInterval(t);
+      setTimeout(()=>document.getElementById('preloader').classList.add('done'),260);}
+    el.textContent=Math.floor(n);
+  },90);
+})();
+
+/* ---------- 自定义光标 ---------- */
+(function(){
+  const dot=document.querySelector('.cursor-dot'),ring=document.querySelector('.cursor-ring');
+  let x=innerWidth/2,y=innerHeight/2,rx=x,ry=y;
+  addEventListener('pointermove',e=>{x=e.clientX;y=e.clientY;dot.style.left=x+'px';dot.style.top=y+'px';
+    const hot=e.target.closest('a,button,.dcard,.metric,.magnetic');
+    ring.classList.toggle('hot',!!hot);});
+  (function loop(){rx+=(x-rx)*.18;ry+=(y-ry)*.18;
+    ring.style.left=rx+'px';ring.style.top=ry+'px';requestAnimationFrame(loop);})();
+})();
+
+/* ---------- 粒子画布 ---------- */
+(function(){
+  const cv=document.getElementById('bg'),ctx=cv.getContext('2d');
+  let W,H,pts=[],mx=-999,my=-999;
+  function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight;}
+  resize();addEventListener('resize',resize);
+  for(let i=0;i<70;i++)pts.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4});
+  addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY;});
+  (function loop(){
+    ctx.clearRect(0,0,W,H);
+    for(const p of pts){
+      p.x+=p.vx;p.y+=p.vy;
+      if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1;
+      const dx=mx-p.x,dy=my-p.y,d=Math.hypot(dx,dy);
+      if(d<160){p.x+=dx/d*.6;p.y+=dy/d*.6;}
+      ctx.fillStyle='rgba(216,255,62,.5)';
+      ctx.fillRect(p.x,p.y,1.4,1.4);
+    }
+    for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){
+      const a=pts[i],b=pts[j],d=Math.hypot(a.x-b.x,a.y-b.y);
+      if(d<130){ctx.strokeStyle='rgba(216,255,62,'+(0.10*(1-d/130))+')';
+        ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+    }
+    requestAnimationFrame(loop);
+  })();
+})();
+
+/* ---------- 滚动显现 ---------- */
+(function(){
+  const io=new IntersectionObserver(es=>es.forEach(e=>{
+    if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}
+  }),{threshold:.14});
+  document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+})();
+
+/* ---------- 数字滚动 ---------- */
+(function(){
+  const io=new IntersectionObserver(es=>es.forEach(e=>{
+    if(!e.isIntersecting)return;io.unobserve(e.target);
+    const el=e.target,target=+el.dataset.count,start=performance.now(),dur=1500;
+    (function step(now){
+      const p=Math.min((now-start)/dur,1),k=1-Math.pow(1-p,3);
+      el.textContent=Math.round(target*k);
+      if(p<1)requestAnimationFrame(step);
+    })(start);
+  }),{threshold:.5});
+  document.querySelectorAll('[data-count]').forEach(el=>io.observe(el));
+})();
+
+/* ---------- 流程线与条形 ---------- */
+(function(){
+  const pipe=document.getElementById('pipe');
+  const io=new IntersectionObserver(es=>es.forEach(e=>{
+    if(e.isIntersecting){pipe.classList.add('play');io.unobserve(pipe);}
+  }),{threshold:.35});
+  io.observe(pipe);
+  document.querySelectorAll('.b-fill').forEach(el=>{
+    const io2=new IntersectionObserver(es=>es.forEach(x=>{
+      if(x.isIntersecting){el.style.width=el.dataset.w;io2.unobserve(el);}
+    }),{threshold:.6});
+    io2.observe(el);
+  });
+})();
+
+/* ---------- 磁吸按钮 ---------- */
+document.querySelectorAll('.magnetic').forEach(el=>{
+  el.addEventListener('pointermove',e=>{
+    const r=el.getBoundingClientRect();
+    const x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
+    el.style.transform='translate('+(x*.3)+'px,'+(y*.3)+'px)';
+  });
+  el.addEventListener('pointerleave',()=>{el.style.transform='';});
+});
+
+/* ---------- 卡片倾斜 ---------- */
+document.querySelectorAll('.tilt').forEach(card=>{
+  card.addEventListener('pointermove',e=>{
+    const r=card.getBoundingClientRect();
+    const x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
+    card.style.transform='perspective(900px) rotateY('+(x*8)+'deg) rotateX('+(-y*8)+'deg)';
+  });
+  card.addEventListener('pointerleave',()=>{card.style.transform='';});
+});
+
+/* ---------- 拖拽物理 ---------- */
+document.querySelectorAll('.dcard').forEach(card=>{
+  let pos={x:0,y:0},vel={x:0,y:0},dragging=false,last={x:0,y:0};
+  const apply=()=>{card.style.transform='translate('+pos.x+'px,'+pos.y+'px) rotate('+(pos.x*.02)+'deg)';};
+  card.addEventListener('pointerdown',e=>{
+    dragging=true;card.setPointerCapture(e.pointerId);card.classList.add('grab');
+    last={x:e.clientX,y:e.clientY};vel={x:0,y:0};
+  });
+  card.addEventListener('pointermove',e=>{
+    if(!dragging)return;
+    const dx=e.clientX-last.x,dy=e.clientY-last.y;
+    pos.x+=dx;pos.y+=dy;vel={x:dx,y:dy};last={x:e.clientX,y:e.clientY};apply();
+  });
+  const stop=()=>{dragging=false;card.classList.remove('grab');};
+  card.addEventListener('pointerup',stop);
+  card.addEventListener('pointercancel',stop);
+  (function tick(){
+    if(!dragging&&(Math.abs(vel.x)>.2||Math.abs(vel.y)>.2)){
+      pos.x+=vel.x;pos.y+=vel.y;vel.x*=.94;vel.y*=.94;apply();
+    }
+    requestAnimationFrame(tick);
+  })();
+});
+
+/* ---------- Hero 视差 ---------- */
+addEventListener('scroll',()=>{
+  const y=scrollY;
+  const t=document.querySelector('.hero-title');
+  if(t&&y<innerHeight)t.style.transform='translateY('+(y*.22)+'px)';
+},{passive:true});
+</script>
+</body>
+</html>

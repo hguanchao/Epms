@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.epm.probation.biz.mapper.EmpConfigRefMapper">
+
+    <!--
+      创建人留空：固化产物由匹配流程系统生成，没有真正的操作人；
+      创建时间/更新时间按写入时刻记，主键由调用方生成（自定义 SQL 不走 MyBatis-Plus 的 id 生成）。
+    -->
+    <insert id="insertBatch">
+        INSERT INTO ep_emp_config_ref (id, data_id, config_type, config_key, config_id, config_version,
+                                       create_time, update_time, is_deleted)
+        VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (#{row.id}, #{row.dataId}, #{row.configType}, #{row.configKey}, #{row.configId},
+             #{row.configVersion}, NOW(), NOW(), 0)
+        </foreach>
+    </insert>
+
+</mapper>

@@ -1,0 +1,88 @@
+# 共享配置：DataId=application.yaml，Group=DEFAULT_GROUP
+# 适用于 epms-gateway / epms-auth / epms-system / epms-probation
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # 仅暴露探活端点，env / heapdump 等可读取配置与环境变量的端点不开放
+        include: "health"
+  endpoint:
+    health:
+      # 不返回组件明细，避免暴露数据库、中间件等内部信息
+      show-details: never
+
+spring:
+  jackson:
+    locale: zh_CN
+    time-zone: GMT+8
+    date-format: yyyy-MM-dd HH:mm:ss
+  web:
+    resources:
+      # 本系统只提供接口，关闭静态资源映射
+      add-mappings: false
+
+mybatis-plus:
+  mapper-locations: classpath:mapper/*Mapper.xml
+  type-aliases-package: com.epm.**.entity
+  configuration:
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    db-config:
+      id-type: assign_id
+      table-underline: true
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+epm:
+  mybatis-plus:
+    max-limit: 100
+    db-type: mysql
+  security:
+    token-header: Authorization
+    token-prefix: Bearer
+    token-timeout: 3600
+    refresh-timeout: 86400
+    is-auto-renew: true
+    # 令牌剩余有效期低于该值时自动续签（秒），须小于 token-timeout
+    renew-threshold: 600
+    # 登录连续失败达到该次数后锁定账号，调整需安全评审
+    max-fail-count: 5
+    # 登录失败锁定时长（秒）
+    lock-duration: 900
+    # 令牌加密密钥（AES-GCM，长度必须为 16/24/32 字节）；生产环境必须通过环境变量 EPM_SECRET_KEY 注入独立密钥
+    secret-key: ${EPM_SECRET_KEY:EpmDevSecret2026}
+    # 服务间内部接口令牌：网关之外的第二道防线，服务端口被直连时没有该令牌一律拒绝；
+    # 生产环境通过 EPM_INTERNAL_TOKEN 注入，各服务与调用方必须一致
+    internal-token: ${EPM_INTERNAL_TOKEN:epm-internal-dev-token}
+    exclude-path:
+      - /tenant/list
+      # 开放接口不带用户会话令牌，靠 probation 侧 OpenApiSignFilter 做 HMAC 签名。
+      # 这两处必须成对：漏了这行请求到不了签名过滤器（全部 401），
+      # 只放行而没有签名过滤器则等于匿名可写。
+      - /open/**
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
+
+swagger:
+  title: 门店员工试用期转正系统接口文档
+  description: 门店员工试用期转正系统接口文档
+  version: 1.0.0
+  license: Apache 2.0
+  licenseUrl: https://www.apache.org/licenses/LICENSE-2.0
+  contact:
+    name: EPM
+
+logging:
+  level:
+    com.epm: debug
+    org.apache.ibatis.logging: info
+    com.alibaba.nacos: error
+    com.alibaba.cloud.nacos: error
+    org.springframework.cloud.gateway.route: error

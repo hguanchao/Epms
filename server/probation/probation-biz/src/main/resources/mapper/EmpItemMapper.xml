@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.epm.probation.biz.mapper.EmpItemMapper">
+
+    <!-- 只改记账位，不碰事项状态与得分：事项是否完成由环节与汇算共同决定 -->
+    <update id="markAccounted">
+        UPDATE ep_emp_item
+        SET final_accounted = 1,
+            update_time     = NOW()
+        WHERE id = #{itemId}
+          AND final_accounted = 0
+          AND is_deleted = 0
+    </update>
+
+</mapper>

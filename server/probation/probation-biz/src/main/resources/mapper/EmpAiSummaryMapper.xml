@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.epm.probation.biz.mapper.EmpAiSummaryMapper">
+
+    <insert id="upsert">
+        INSERT INTO ep_emp_ai_summary
+            (id, data_id, summary_status, fail_reason, content, content_source,
+             model_code, prompt_version, prompt_tokens, completion_tokens, cost_ms,
+             create_time, update_time)
+        VALUES
+            (#{row.id}, #{row.dataId}, #{row.summaryStatus}, #{row.failReason}, #{row.content},
+             #{row.contentSource}, #{row.modelCode}, #{row.promptVersion}, #{row.promptTokens},
+             #{row.completionTokens}, #{row.costMs}, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE
+            summary_status    = VALUES(summary_status),
+            fail_reason       = VALUES(fail_reason),
+            content           = VALUES(content),
+            content_source    = VALUES(content_source),
+            model_code        = VALUES(model_code),
+            prompt_version    = VALUES(prompt_version),
+            prompt_tokens     = VALUES(prompt_tokens),
+            completion_tokens = VALUES(completion_tokens),
+            cost_ms           = VALUES(cost_ms),
+            update_time       = NOW()
+    </insert>
+
+</mapper>

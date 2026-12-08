@@ -1,0 +1,43 @@
+# 网关配置：DataId=epms-gateway.yaml，Group=DEFAULT_GROUP
+spring:
+  cloud:
+    loadbalancer:
+      nacos:
+        enabled: true
+      cache:
+        enabled: false
+    gateway:
+      server:
+        webflux:
+          # 开启网关拉取 Nacos 服务列表，服务名即路径段：
+          #   /epms-auth/**      -> epms-auth      转发为 /...
+          #   /epms-system/**    -> epms-system    转发为 /...
+          #   /epms-probation/** -> epms-probation 转发为 /...
+          # 注意：discovery locator 的路由在匹配后才执行 StripPrefix，
+          # 因此前端必须以服务名开头（不能写成 /api/epms-probation/...），
+          # 否则首段被当成服务名解析，直接 503。需要 /api 前缀时由前端
+          # 在 Vite/Nginx 层改写，不要在网关里再加一层 StripPrefix。
+          discovery:
+            locator:
+              enabled: true
+              lower-case-service-id: true
+          # 去掉首段路径后再转发，前端统一以 /api 开头
+          default-filters:
+            - StripPrefix=1
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            cors-configurations:
+              '[/**]':
+                # 允许携带凭据时不能用 "*"：Spring 会把请求 Origin 原样回写，
+                # 等于任意站点都能带凭据读取响应。必须显式列出前端来源，
+                # 多个来源用逗号分隔，由该环境变量注入。
+                allow-credentials: true
+                allowed-origin-patterns: ${EPM_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+                allowed-headers: "*"
+                allowed-methods:
+                  - GET
+                  - POST
+                  - PUT
+                  - DELETE
+                  - OPTIONS
+                max-age: 18000

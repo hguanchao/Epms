@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.epm.probation.biz.mapper.EmpNodeMapper">
+
+    <!--
+      扫描口径见设计 4.3.4：
+        员工：试用中 + 流程状态 ∈ {待发起, 发起失败, 已删除}
+        环节：未终态（1待开始 2进行中）+ end_date <= 今天
+      边界说明：截止日当天 00:00 即命中（<=），即执行人实际可用到 end_date 前一日。
+      该口径来自需求 3.5「到达环节截止日仍未完成」与 D-06，若产品确认应为「次日」，
+      只需把 &lt;= 改成 &lt;，不要在多处各改一遍。
+    -->
+    <select id="selectDueCandidates" resultType="com.epm.probation.api.dto.NodeDueCandidate">
+        SELECT n.id        AS id,
+               n.data_id   AS dataId,
+               n.item_id   AS itemId,
+               n.node_type AS nodeType
+        FROM ep_emp_node n
+                 INNER JOIN ep_employee e ON e.data_id = n.data_id AND e.is_deleted = 0
+        WHERE n.is_deleted = 0
+          AND n.status IN (1, 2)
+          AND n.end_date &lt;= CURDATE()
+          AND e.probation_status = 1
+          AND e.flow_status IN (1, 2, 8)
+          AND n.id &gt; #{lastId}
+          AND MOD(n.id, #{shardTotal}) = #{shardIndex}
+        ORDER BY n.id
+        LIMIT #{limit}
+    </select>
+
+    <!--
+      状态条件写在 where 里：影响行数为 0 表示已被人工确认或已被其他分片处理，
+      属于幂等重跑的正常结果，调用方按「跳过」计数而不是报错。
+    -->
+    <update id="completeNode">
+        UPDATE ep_emp_node
+        SET status        = 4,
+            complete_mode = 2,
+            complete_time = NOW(),
+            update_time   = NOW()
+        WHERE id = #{id}
+          AND status IN (1, 2)
+          AND is_deleted = 0
+    </update>
+
+    <!--
+      超期标记只针对「试用中」员工：已通过/未通过的档案不再刷新环节状态。
+      与自动确认同为 00:00 任务，先确认后标记，因此正常可确认的环节不会停在「已超期」。
+    -->
+    <update id="markOverdue">
+        UPDATE ep_emp_node n
+            INNER JOIN ep_employee e ON e.data_id = n.data_id AND e.is_deleted = 0
+        SET n.status      = 3,
+            n.update_time = NOW()
+        WHERE n.is_deleted = 0
+          AND n.status IN (1, 2)
+          AND n.end_date &lt; CURDATE()
+          AND e.probation_status = 1
+          AND MOD(n.id, #{shardTotal}) = #{shardIndex}
+    </update>
+
+    <!--
+      03:00 汇算补算候选：
+        结果确认环节已完成 + 员工试用中 + 最终得分为空。
+      不限流程状态：审批中的员工同样需要分数，漏算会在发起前校验时暴露。
+    -->
+    <select id="selectScoreCandidates" resultType="com.epm.probation.api.dto.ScoreCandidate">
+        SELECT n.id          AS id,
+               n.data_id     AS dataId
+        FROM ep_emp_node n
+                 INNER JOIN ep_employee e ON e.data_id = n.data_id AND e.is_deleted = 0
+        WHERE n.is_deleted = 0
+          AND n.node_type = 2
+          AND n.status = 4
+          AND e.probation_status = 1
+          AND e.final_score IS NULL
+          AND n.id &gt; #{lastId}
+          AND MOD(n.id, #{shardTotal}) = #{shardIndex}
+        ORDER BY n.id
+        LIMIT #{limit}
+    </select>
+
+    <!--
+      待开始 → 进行中：
+        目标确认无前置；
+        结果确认要求「目标确认已完成 且 内部记账完成」；方案没配目标确认时直接放开。
+      员工范围与自动确认一致，已通过/未通过的档案不再推进环节。
+    -->
+    <update id="startPendingBatch">
+        UPDATE ep_emp_node n
+            INNER JOIN ep_employee e ON e.data_id = n.data_id AND e.is_deleted = 0
+            LEFT JOIN ep_emp_node p ON p.data_id = n.data_id AND p.node_type = 1 AND p.is_deleted = 0
+            LEFT JOIN ep_emp_item i ON i.id = n.item_id AND i.is_deleted = 0
+        SET n.status      = 2,
+            n.update_time = NOW()
+        WHERE n.is_deleted = 0
+          AND n.status = 1
+          AND n.start_date &lt;= #{today}
+          AND e.probation_status = 1
+          AND e.flow_status IN (1, 2, 8)
+          AND (n.node_type = 1 OR p.id IS NULL OR (p.status = 4 AND i.final_accounted = 1))
+          AND MOD(n.id, #{shardTotal}) = #{shardIndex}
+    </update>
+
+    <!--
+      单员工推进：目标确认刚完成时调用，条件与批量版保持一致，仅去掉分片与员工状态过滤
+      （能走到确认说明档案本来就是试用中，重复判断反而会挡住边界场景）。
+    -->
+    <update id="startPendingByDataId">
+        UPDATE ep_emp_node n
+            LEFT JOIN ep_emp_node p ON p.data_id = n.data_id AND p.node_type = 1 AND p.is_deleted = 0
+            LEFT JOIN ep_emp_item i ON i.id = n.item_id AND i.is_deleted = 0
+        SET n.status      = 2,
+            n.update_time = NOW()
+        WHERE n.data_id = #{dataId}
+          AND n.is_deleted = 0
+          AND n.status = 1
+          AND n.start_date &lt;= #{today}
+          AND (n.node_type = 1 OR p.id IS NULL OR (p.status = 4 AND i.final_accounted = 1))
+    </update>
+
+    <!-- 终态回传：只终止未终态环节，已完成的结论必须保留 -->
+    <update id="terminateUnfinished">
+        UPDATE ep_emp_node
+        SET status      = 5,
+            update_time = NOW()
+        WHERE data_id = #{dataId}
+          AND is_deleted = 0
+          AND status IN (1, 2, 3)
+    </update>
+
+</mapper>

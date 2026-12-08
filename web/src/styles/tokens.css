@@ -1,0 +1,164 @@
+/* 设计 token：与 docs/ui-demo.html 概念稿同源 */
+:root {
+  --bg: #0a0a0e;
+  --bg-soft: #101017;
+  --ink: #f2f2ec;
+  --muted: #8b8b96;
+  --acid: #d8ff3e;
+  --acid-dim: rgba(216, 255, 62, 0.14);
+  --line: rgba(255, 255, 255, 0.09);
+  --danger: #ff5c5c;
+  --font-display: 'Unbounded', 'Noto Sans SC', sans-serif;
+  --font-body: 'Space Grotesk', 'Noto Sans SC', sans-serif;
+}
+
+/* Element Plus 暗色基座对齐先锋配色 */
+html.dark {
+  --el-color-primary: #d8ff3e;
+  --el-color-primary-light-3: #b9db2f;
+  --el-color-primary-light-5: #8ba624;
+  --el-color-primary-light-7: #5c6f18;
+  --el-color-primary-light-8: #3d4a10;
+  --el-color-primary-light-9: #1e2508;
+  --el-color-primary-dark-2: #e6ff6b;
+  --el-color-danger: #ff5c5c;
+  --el-bg-color: #101017;
+  --el-bg-color-overlay: #14141d;
+  --el-bg-color-page: #0a0a0e;
+  --el-fill-color-blank: #101017;
+  --el-fill-color-light: #17171f;
+  --el-border-color: rgba(255, 255, 255, 0.09);
+  --el-border-color-light: rgba(255, 255, 255, 0.09);
+  --el-border-color-lighter: rgba(255, 255, 255, 0.06);
+  --el-text-color-primary: #f2f2ec;
+  --el-text-color-regular: #c9c9d1;
+  --el-text-color-secondary: #8b8b96;
+  --el-font-family: 'Space Grotesk', 'Noto Sans SC', sans-serif;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--acid);
+  color: #0a0a0e;
+}
+
+/* 细网格画布 */
+.page-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px) 0 0 / 100% 72px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px) 0 0 / 72px 100%;
+}
+
+/* 标题体系：英文巨字 + 中文副题 */
+.display {
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  line-height: 0.98;
+}
+
+.ghost {
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(242, 242, 236, 0.28);
+}
+
+.accent {
+  color: var(--acid);
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.eyebrow::before {
+  content: '';
+  width: 44px;
+  height: 1px;
+  background: var(--acid);
+}
+
+/* 指标卡 */
+.metric-card {
+  position: relative;
+  overflow: hidden;
+  min-height: 172px;
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: background 0.35s;
+}
+
+.metric-card:hover {
+  background: var(--bg-soft);
+}
+
+.metric-card::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 0;
+  background: var(--acid);
+  transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.metric-card:hover::after {
+  width: 100%;
+}
+
+.metric-card.alert .num {
+  color: var(--danger);
+}
+
+.metric-card .label {
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  color: var(--muted);
+}
+
+.metric-card .num {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 54px;
+  line-height: 1;
+}
+
+.metric-card .unit {
+  font-size: 12px;
+  color: var(--muted);
+  margin-left: 8px;
+  letter-spacing: 0.2em;
+}
+
+.metric-card .foot {
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.16em;
+}

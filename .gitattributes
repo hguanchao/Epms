@@ -1,0 +1,16 @@
+# 换行统一 LF，避免 Windows 提交带 CRLF 造成全文件 diff
+* text=auto eol=lf
+
+# Windows 脚本必须 CRLF，否则 cmd 解析异常
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 二进制文件不做换行转换
+*.jar binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.zip binary
+*.pdf binary

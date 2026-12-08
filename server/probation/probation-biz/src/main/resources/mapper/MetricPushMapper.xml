@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.epm.probation.biz.mapper.MetricPushMapper">
+
+    <!--
+      覆盖前批量清理：用行构造器 (emp_id, metric_code) IN ((..),(..)) 精确命中唯一键，
+      不能拆成 emp_id IN (...) AND metric_code IN (...)——那样会误删交叉组合。
+    -->
+    <delete id="deleteBatchByBizDate">
+        DELETE FROM ep_metric_push
+        WHERE biz_date = #{bizDate}
+          AND (emp_id, metric_code) IN
+        <foreach collection="rows" item="row" open="(" separator="," close=")">
+            (#{row.empId}, #{row.metricCode})
+        </foreach>
+    </delete>
+
+    <insert id="insertBatch">
+        INSERT INTO ep_metric_push (id, batch_no, emp_id, metric_code, num_value, text_value,
+                                    excluded, biz_date, create_time, update_time, is_deleted)
+        VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (#{row.id}, #{row.batchNo}, #{row.empId}, #{row.metricCode}, #{row.numValue}, #{row.textValue},
+             #{row.excluded}, #{row.bizDate}, #{row.createTime}, #{row.updateTime}, 0)
+        </foreach>
+    </insert>
+
+</mapper>

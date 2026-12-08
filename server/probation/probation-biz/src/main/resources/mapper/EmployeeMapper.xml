@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.epm.probation.biz.mapper.EmployeeMapper">
+
+    <!--
+      02:00 考核数据更新范围【需求 3.4(2)、设计 4.4.1】：
+        试用中 且 流程状态 ∈ {待发起, 发起失败, 已删除}
+      已通过/未通过档案不再更新；审批中的员工其数据已参与出分，也不再刷新。
+    -->
+    <select id="selectUpdateCandidates" resultType="com.epm.probation.api.entity.Employee">
+        SELECT *
+        FROM ep_employee
+        WHERE is_deleted = 0
+          AND probation_status = 1
+          AND flow_status IN (1, 2, 8)
+          AND id &gt; #{lastId}
+          AND MOD(id, #{shardTotal}) = #{shardIndex}
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <!--
+      03:00 转正标准状态判定范围【设计 4.11】：
+        试用中 + 流程状态三类 + 已匹配方案；评估中/不涉及参与，匹配异常没有标准可判。
+    -->
+    <select id="selectStandardCandidates" resultType="com.epm.probation.api.entity.Employee">
+        SELECT *
+        FROM ep_employee
+        WHERE is_deleted = 0
+          AND probation_status = 1
+          AND flow_status IN (1, 2, 8)
+          AND scheme_id IS NOT NULL
+          AND assessment_status IN (2, 3)
+          AND id &gt; #{lastId}
+          AND MOD(id, #{shardTotal}) = #{shardIndex}
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <!--
+      06:00 转正自动发起范围【设计 4.6.1、4.6.5、4.11】：
+        时间到 + 待发起/发起失败 + 试用中 + 无单据且当日未发起过。
+      scoredOnly=true 是 03:00 未完成时的兜底：只处理已出分员工，未出分的留待人工。
+    -->
+    <select id="selectLaunchCandidates" resultType="com.epm.probation.api.entity.Employee">
+        SELECT *
+        FROM ep_employee
+        WHERE is_deleted = 0
+          AND probation_status = 1
+          AND flow_status IN (1, 2)
+          AND scheme_id IS NOT NULL
+          AND apply_date &lt;= CURDATE()
+          AND (bill_code IS NULL OR bill_code = '')
+          AND (launch_time IS NULL OR launch_time &lt; CURDATE())
+          AND id &gt; #{lastId}
+          AND MOD(id, #{shardTotal}) = #{shardIndex}
+        <if test="scoredOnly">
+          AND final_score IS NOT NULL
+        </if>
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <!--
+      管理端列表【需求 6.1】：tab + 13 项筛选 + 数据范围下推。
+      范围条件单独拼、不吃会话快照【设计 8.2】；null 表示超管全量。
+    -->
+    <sql id="adminFilter">
+        AND e.is_deleted = 0
+        <if test="deptIds != null">
+            <if test="deptIds.size() == 0">
+                AND 1 = 0
+            </if>
+            <if test="deptIds.size() > 0">
+                AND e.dept_id IN
+                <foreach collection="deptIds" item="deptId" open="(" separator="," close=")">
+                    #{deptId}
+                </foreach>
+            </if>
+        </if>
+        <choose>
+            <when test="q.tab == 1">AND e.probation_status = 1</when>
+            <when test="q.tab == 2">AND e.probation_status = 2</when>
+            <when test="q.tab == 3">AND e.probation_status = 3</when>
+            <otherwise></otherwise>
+        </choose>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (e.emp_name LIKE CONCAT('%', #{q.keyword}, '%') OR e.emp_id LIKE CONCAT('%', #{q.keyword}, '%'))
+        </if>
+        <if test="q.empId != null and q.empId != ''">AND e.emp_id = #{q.empId}</if>
+        <if test="q.schemeId != null">AND e.scheme_id = #{q.schemeId}</if>
+        <if test="q.schemeType != null">AND e.scheme_type = #{q.schemeType}</if>
+        <if test="q.deptId != null and q.deptId != ''">AND e.dept_id = #{q.deptId}</if>
+        <if test="q.deptCategory != null and q.deptCategory != ''">AND e.dept_category = #{q.deptCategory}</if>
+        <if test="q.startDateFrom != null">AND e.start_date &gt;= #{q.startDateFrom}</if>
+        <if test="q.startDateTo != null">AND e.start_date &lt;= #{q.startDateTo}</if>
+        <if test="q.expectedFrom != null">AND e.expected_regular_date &gt;= #{q.expectedFrom}</if>
+        <if test="q.expectedTo != null">AND e.expected_regular_date &lt;= #{q.expectedTo}</if>
+        <if test="q.flowStatuses != null and q.flowStatuses.size() > 0">
+            AND e.flow_status IN
+            <foreach collection="q.flowStatuses" item="v" open="(" separator="," close=")">#{v}</foreach>
+        </if>
+        <if test="q.assessmentStatuses != null and q.assessmentStatuses.size() > 0">
+            AND e.assessment_status IN
+            <foreach collection="q.assessmentStatuses" item="v" open="(" separator="," close=")">#{v}</foreach>
+        </if>
+        <if test="q.aiResults != null and q.aiResults.size() > 0">
+            AND e.ai_result IN
+            <foreach collection="q.aiResults" item="v" open="(" separator="," close=")">#{v}</foreach>
+        </if>
+        <if test="q.probationStatuses != null and q.probationStatuses.size() > 0">
+            AND e.probation_status IN
+            <foreach collection="q.probationStatuses" item="v" open="(" separator="," close=")">#{v}</foreach>
+        </if>
+    </sql>
+
+    <select id="selectAdminList" resultType="com.epm.probation.api.vo.EmployeeListVO">
+        SELECT e.data_id          AS dataId,
+               e.emp_id           AS empId,
+               e.emp_name         AS empName,
+               e.dept_name        AS deptName,
+               e.dept_category    AS deptCategory,
+               e.position_name    AS positionName,
+               e.leader_name      AS leaderName,
+               e.hrbp_name        AS hrbpName,
+               e.start_date       AS startDate,
+               e.expected_regular_date AS expectedRegularDate,
+               e.apply_date       AS applyDate,
+               e.probation_status AS probationStatus,
+               e.flow_status      AS flowStatus,
+               e.scheme_type      AS schemeType,
+               s.scheme_name      AS schemeName,
+               e.final_score      AS finalScore,
+               e.ai_result        AS aiResult
+        FROM ep_employee e
+        LEFT JOIN ep_scheme s ON s.id = e.scheme_id
+        WHERE 1 = 1
+        <include refid="adminFilter"/>
+        <choose>
+            <when test="q.orderBy == 'apply'">ORDER BY e.apply_date ASC</when>
+            <when test="q.orderBy == 'update'">ORDER BY e.update_time DESC</when>
+            <otherwise>ORDER BY e.expected_regular_date ASC</otherwise>
+        </choose>
+    </select>
+
+    <!-- 导出复用列表的筛选片段，字段与列表一致；行数上限由导出服务传入，避免全量查回内存后才判超限 -->
+    <select id="selectAdminExport" resultType="com.epm.probation.api.vo.EmployeeListVO">
+        SELECT e.data_id          AS dataId,
+               e.emp_id           AS empId,
+               e.emp_name         AS empName,
+               e.dept_name        AS deptName,
+               e.dept_category    AS deptCategory,
+               e.position_name    AS positionName,
+               e.leader_name      AS leaderName,
+               e.hrbp_name        AS hrbpName,
+               e.start_date       AS startDate,
+               e.expected_regular_date AS expectedRegularDate,
+               e.apply_date       AS applyDate,
+               e.probation_status AS probationStatus,
+               e.flow_status      AS flowStatus,
+               e.scheme_type      AS schemeType,
+               s.scheme_name      AS schemeName,
+               e.final_score      AS finalScore,
+               e.ai_result        AS aiResult
+        FROM ep_employee e
+        LEFT JOIN ep_scheme s ON s.id = e.scheme_id
+        WHERE 1 = 1
+        <include refid="adminFilter"/>
+        ORDER BY e.expected_regular_date, e.data_id
+        LIMIT #{limit}
+    </select>
+
+    <!--
+      08:30 到期预警：即将到期（含 0 与 N 两端）与到期未发起（流程状态四类），
+      口径与 5.5.1 指标卡一致；只取有邮箱的由服务层判断，缺邮箱也记失败日志便于治理数据。
+      日期条件写成列与常量的区间比较，不要用 DATEDIFF(列, ...)：函数包住列，idx_expected 就用不上。
+    -->
+    <select id="selectDueSoonCandidates" resultType="com.epm.probation.api.entity.Employee">
+        SELECT *
+        FROM ep_employee
+        WHERE is_deleted = 0
+          AND probation_status = 1
+          AND expected_regular_date IS NOT NULL
+          AND expected_regular_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL #{days} DAY)
+          AND id &gt; #{lastId}
+          AND MOD(id, #{shardTotal}) = #{shardIndex}
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectOverdueCandidates" resultType="com.epm.probation.api.entity.Employee">
+        SELECT *
+        FROM ep_employee
+        WHERE is_deleted = 0
+          AND probation_status = 1
+          AND expected_regular_date IS NOT NULL
+          AND expected_regular_date &lt; CURDATE()
+          AND flow_status IN (1, 2, 3, 8)
+          AND id &gt; #{lastId}
+          AND MOD(id, #{shardTotal}) = #{shardIndex}
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <!--
+      6 个指标卡【设计 5.5.1】：一条聚合 SQL，与当前页筛选无关。
+      即将到期含 0 与 30 两端；到期口径即「预计转正日期早于今天」。
+    -->
+    <select id="selectSummary" resultType="com.epm.probation.api.vo.ProbationSummaryVO">
+        SELECT
+            COUNT(*) AS pendingRegular,
+            SUM(CASE WHEN e.expected_regular_date IS NOT NULL
+                      AND e.expected_regular_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)
+                     THEN 1 ELSE 0 END) AS expiringSoon,
+            SUM(CASE WHEN e.expected_regular_date IS NOT NULL
+                      AND e.expected_regular_date &lt; CURDATE()
+                      AND e.flow_status IN (1, 2, 3, 8)
+                     THEN 1 ELSE 0 END) AS overdueNotLaunched,
+            SUM(CASE WHEN e.expected_regular_date IS NOT NULL
+                      AND e.expected_regular_date &lt; CURDATE()
+                     THEN 1 ELSE 0 END) AS overdueNotRegular,
+            SUM(CASE WHEN e.ai_result = 2 THEN 1 ELSE 0 END) AS aiFailed,
+            SUM(CASE WHEN e.assessment_status = 1 THEN 1 ELSE 0 END) AS schemeError
+        FROM ep_employee e
+        WHERE e.is_deleted = 0
+          AND e.probation_status = 1
+        <if test="deptIds != null">
+            <if test="deptIds.size() == 0">
+                AND 1 = 0
+            </if>
+            <if test="deptIds.size() > 0">
+                AND e.dept_id IN
+                <foreach collection="deptIds" item="deptId" open="(" separator="," close=")">
+                    #{deptId}
+                </foreach>
+            </if>
+        </if>
+    </select>
+
+</mapper>

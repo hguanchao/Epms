@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.epm.probation.biz.mapper.EmpAssessmentMapper">
+
+    <!--
+      唯一键 data_id 是幂等键：三个触发点（环节完成、03:00 补算、发起前重算）
+      写的是同一行，主键与创建时间保留首次，分数与来源以最后一次为准。
+    -->
+    <insert id="upsert" parameterType="com.epm.probation.api.entity.EmpAssessment">
+        INSERT INTO ep_emp_assessment (id, data_id, eval_score, bonus_score, deduct_score,
+                                       final_score, calc_time, calc_source,
+                                       create_time, update_time, is_deleted)
+        VALUES (#{id}, #{dataId}, #{evalScore}, #{bonusScore}, #{deductScore},
+                #{finalScore}, #{calcTime,jdbcType=TIMESTAMP}, #{calcSource},
+                NOW(), NOW(), 0)
+        ON DUPLICATE KEY UPDATE eval_score  = VALUES(eval_score),
+                                bonus_score = VALUES(bonus_score),
+                                deduct_score = VALUES(deduct_score),
+                                final_score = VALUES(final_score),
+                                calc_time   = VALUES(calc_time),
+                                calc_source = VALUES(calc_source),
+                                update_time = NOW()
+    </insert>
+
+</mapper>
