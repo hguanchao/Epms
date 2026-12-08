@@ -34,11 +34,13 @@ public class RegularCheckServiceImpl implements IRegularCheckService {
 
     @Override
     public RegularCheckResult check(RegularCheckDTO dto) {
-        // 1. 数据ID存在即放行（不看状态，数据存在说明归本系统管）
+        // 1. 数据ID存在且归属该员工才放行（不看状态，数据存在说明归本系统管）。
+        // 必须校验归属：基座三入口传 empId + dataId 双入参，若只判断 dataId 存在，
+        // 传他人的 dataId 就能绕过「请在试用期管理发起转正」的阻断。
         if (StrUtil.isNotBlank(dto.getProbationDataId())) {
             Employee byId = employeeService.getOne(Wrappers.<Employee>lambdaQuery()
                     .eq(Employee::getDataId, dto.getProbationDataId()));
-            if (byId != null) {
+            if (byId != null && ObjUtil.equals(byId.getEmpId(), dto.getEmpId())) {
                 return RegularCheckResult.allowed();
             }
         }

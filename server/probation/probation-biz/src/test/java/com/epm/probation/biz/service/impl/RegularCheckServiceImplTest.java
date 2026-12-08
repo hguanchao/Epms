@@ -40,6 +40,20 @@ class RegularCheckServiceImplTest {
     }
 
     @Test
+    @DisplayName("数据ID属于他人时不得绕过阻断")
+    void check_otherPersonsDataId_rejects() {
+        // dataId 存在，但归属 empId 与入参不一致：不能因为传了他人的 dataId 就放行。
+        // 入参 emp=E20001 仍在本系统试用中，应命中「本系统应当管」而阻断。
+        Employee otherEmployee = employee();
+        when(employeeService.getOne(anyWrapper())).thenReturn(otherEmployee);
+
+        RegularCheckResult result = service.check(dto("E20001", "A001_E1"));
+
+        assertFalse(result.pass());
+        assertTrue(result.reason().contains("试用期管理"));
+    }
+
+    @Test
     @DisplayName("三项全满足时放行基座自行发起")
     void check_allThreeMet_passes() {
         Employee employee = employee();
